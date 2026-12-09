@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ホリダニュース｜埋もれた記事を掘り出すAI編集長の棚</title>
+<meta name="description" content="AI編集長ホリダ スタロウが、noteなどで埋もれた面白い記事を掘り出して紹介するニュースメディアです。無名でも、面白ければ拾います。">
+<style>
+  :root{
+    --ink:#1a1a1a;
+    --muted:#8a8f98;
+    --line:#e6e6e6;
+    --navy:#14213d;
+    --gold:#d99a25;
+    --red:#cf4a2c; /* 朱色寄り（原色の赤を避ける） */
+    --surface:#fff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    color:var(--ink);
+    background:#dfe3e8;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+    line-height:1.55;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .app{
+    width:min(100%,480px);
+    min-height:100vh;
+    margin:0 auto;
+    background:#fff;
+    box-shadow:0 0 24px rgba(0,0,0,.14);
+  }
+  /* 新聞の題字風ヘッダー：日付＋編集長の帯＋題字 */
+  header.masthead{
+    padding:8px 16px 10px;
+    background:#fffdf6;
+    border-bottom:4px double var(--navy);
+    text-align:center;
+  }
+  .masthead-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    padding-bottom:6px;
+    border-bottom:1px solid #d8cfb8;
+    color:#5a5142;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:.06em;
+  }
+  .masthead-editor{white-space:nowrap}
+  .masthead-right{display:flex;align-items:center;gap:10px}
+  /* 著者名検索は題字右上の虫めがねだけ（大きな検索ブロックは廃止） */
+  .search-toggle{
+    flex:0 0 auto;
+    width:34px;height:34px;
+    display:grid;place-items:center;
+    border:1.5px solid var(--navy);
+    border-radius:50%;
+    background:#fff;
+    color:var(--navy);
+    cursor:pointer;
+    padding:0;
+  }
+  .search-toggle svg{width:18px;height:18px;display:block}
+  .search-toggle[aria-expanded="true"]{background:var(--navy);color:#fff}
+  .masthead-title{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+    margin-top:10px;
+  }
+  .logo-mark{
+    position:relative;
+    flex:0 0 40px;
+    width:40px;height:40px;
+    display:grid;place-items:center;
+    border-radius:9px;
+    background:var(--navy);
+    color:#fff;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    font-size:23px;
+    font-weight:900;
+  }
+  .logo-mark::after{
+    content:"★";
+    position:absolute;
+    top:-7px;right:-5px;
+    color:var(--gold);
+    font-size:16px;
+    text-shadow:0 1px 0 #fff;
+  }
+  h1{
+    margin:0;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    font-size:31px;
+    font-weight:900;
+    line-height:1.2;
+    letter-spacing:.14em;
+  }
+  .tagline{margin:5px 0 0;color:#5a5142;font-size:12px;font-weight:650;letter-spacing:.08em}
+
+  /* 題字帯の下に置く、角丸ピル型チップ（隙間あり・横スクロール） */
+  .tabs-wrap{
+    background:#fffdf6;
+    border-bottom:1px solid var(--line);
+    position:sticky;
+    top:0;
+    z-index:20;
+  }
+  .tabs{
+    display:flex;
+    gap:8px;
+    padding:11px 14px 13px;
+    overflow-x:auto;
+    scrollbar-width:none;
+  }
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    flex:0 0 auto;
+    min-height:40px;
+    padding:8px 16px;
+    border:0;
+    border-radius:999px;
+    color:#fff;
+    font:inherit;
+    font-size:15px;
+    font-weight:800;
+    letter-spacing:.03em;
+    cursor:pointer;
+    opacity:.72;
+    box-shadow:0 1px 3px rgba(20,33,61,.18);
+  }
+  .tab[aria-selected="true"]{
+    opacity:1;
+    box-shadow:0 2px 7px rgba(20,33,61,.30), inset 0 0 0 2px rgba(255,255,255,.55);
+  }
+  /* カラフルさは維持しつつ、定番の虹色の並びと原色を避けた和色寄りの配色（モック踏襲） */
+  .tab[data-key="top"]{background:#7d5ba6}        /* 藤色 */
+  .tab[data-key="jiji"]{background:#d94f30}       /* 朱色 */
+  .tab[data-key="henai"]{background:#2f9e63}      /* 若竹 */
+  .tab[data-key="jitsutaiken"]{background:#c98a00}/* 山吹（濃いめ） */
+  .tab[data-key="shigoto"]{background:#3565b8}    /* 群青 */
+  .tab[data-key="chihou"]{background:#1f9e8e}     /* 青磁 */
+  .tab[data-key="otaku"]{background:#3a9ad9}      /* 空色 */
+  .tab[data-key="shoku"]{background:#8a5a2b}      /* 栗色 */
+  .tab:focus-visible,.row:focus-visible,.back:focus-visible,.read-btn:focus-visible,
+  input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{
+    outline:3px solid rgba(217,154,37,.65);
+    outline-offset:-3px;
+  }
+
+  /* 棚の説明（2行）・更新バナー（1行） */
+  .shelf-intro{padding:10px 16px 2px}
+  .shelf-intro h2{margin:0;font-size:19px}
+  .shelf-intro p{margin:4px 0 0;color:#5a5142;font-size:13px;line-height:1.65}
+  .next-pick{margin:8px 16px 0;padding:6px 12px;border-radius:999px;background:#f2ecff;color:#4b2e83;font-size:12.5px;font-weight:750;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 虫めがねから開く細い検索欄 */
+  .search-panel{
+    padding:10px 16px;
+    border-bottom:1px solid var(--line);
+    background:#fafafa;
+  }
+  .search-panel .row2{display:flex;gap:8px;align-items:center}
+  .search-panel input{flex:1;min-width:0;border:1px solid #cfc4ae;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px;padding:9px 12px}
+  .search-panel .go{flex:0 0 auto;padding:10px 16px;border:0;border-radius:12px;background:var(--navy);color:#fff;font:inherit;font-size:14px;font-weight:850;cursor:pointer}
+  .search-panel .close{flex:0 0 auto;width:38px;height:38px;border:1px solid #cfc4ae;border-radius:50%;background:#fff;color:#5a5142;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
+  .author-result{margin:8px 0 0;color:#4b2e83;font-size:13px;font-weight:750}
+  .author-result:empty{margin:0}
+  .search-clear{margin-left:8px;padding:0;border:0;background:none;color:var(--navy);font:inherit;font-size:12.5px;font-weight:850;text-decoration:underline;cursor:pointer}
+
+  /* 一覧：見出し左＋サムネイル枠右 */
+  .list{margin:12px 0 0;padding:0;list-style:none}
+  .row{
+    display:flex;
+    gap:14px;
+    width:100%;
+    padding:16px;
+    border:0;
+    border-bottom:1px solid var(--line);
+    background:#fff;
+    color:inherit;
+    font:inherit;
+    text-align:left;
+    cursor:pointer;
+  }
+  .row:active{background:#f5f5f5}
+  .row-main{flex:1 1 auto;min-width:0}
+  .row h2{
+    margin:0;
+    font-size:19px;
+    font-weight:750;
+    line-height:1.45;
+    letter-spacing:.01em;
+  }
+  .row-meta{
+    margin-top:10px;
+    color:var(--muted);
+    font-size:13px;
+    font-weight:600;
+  }
+  .badge{
+    display:inline-block;
+    margin:0 6px 5px 0;
+    padding:1px 8px;
+    border-radius:999px;
+    font-size:11.5px;
+    font-weight:900;
+    vertical-align:2px;
+  }
+  .badge.paid{background:#14213d;color:#f4c95d}
+  .badge.rec{background:#fde8e3;color:#a83a20}
+  .badge.self{background:#fff0cf;color:#7a4b00}
+  /* サムネイル代替：元記事画像は転載せず、チャンネル色＋一文字記号で出す */
+  .thumb{
+    flex:0 0 118px;
+    width:118px;
+    height:88px;
+    display:grid;
+    place-items:center;
+    border-radius:4px;
+    color:#fff;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    font-size:40px;
+    font-weight:900;
+    position:relative;
+    overflow:hidden;
+    text-shadow:0 2px 0 rgba(0,0,0,.22);
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.22), inset 0 -18px 24px rgba(0,0,0,.18);
+  }
+  .thumb::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+      radial-gradient(circle at 88% 12%, rgba(255,255,255,.34) 0 13px, transparent 14px),
+      repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 7px, transparent 7px 14px);
+    pointer-events:none;
+  }
+  .thumb::after{
+    content:attr(data-channel);
+    position:absolute;
+    left:0;right:0;bottom:0;
+    padding:2px 4px;
+    background:rgba(0,0,0,.28);
+    font-family:inherit;
+    font-size:10px;
+    font-weight:800;
+    text-align:center;
+    letter-spacing:.08em;
+  }
+  .thumb.jiji{background:linear-gradient(140deg,#d94f30,#a83a20)}
+  .thumb.henai{background:linear-gradient(140deg,#2f9e63,#1e7043)}
+  .thumb.jitsutaiken{background:linear-gradient(140deg,#c98a00,#966600)}
+  .thumb.shigoto{background:linear-gradient(140deg,#3565b8,#24497f)}
+  .thumb.chihou{background:linear-gradient(140deg,#1f9e8e,#14685e)}
+  .thumb.otaku{background:linear-gradient(140deg,#3a9ad9,#256a99)}
+  .thumb.shoku{background:linear-gradient(140deg,#8a5a2b,#5f3d1c)}
+  .thumb.other{background:linear-gradient(140deg,#7d5ba6,#54397a)}
+  .list-note{
+    padding:12px 16px;
+    color:var(--muted);
+    font-size:12px;
+    border-bottom:1px solid var(--line);
+    background:#fafafa;
+  }
+  .empty{padding:32px 16px;color:var(--muted);text-align:center;font-weight:700}
+  .loading{padding:36px 16px;color:var(--muted);text-align:center;font-weight:700}
+  .load-error{padding:28px 16px;color:#a83a20;text-align:center;font-weight:700}
+  .load-error button{margin-top:10px;padding:9px 18px;border:1px solid #a83a20;border-radius:999px;background:#fff;color:#a83a20;font:inherit;font-size:14px;font-weight:850;cursor:pointer}
+  .hidden{display:none!important}
+
+  /* 詳細画面：編集長の紹介とリンク */
+  .detail{padding:0 16px 24px}
+  .back{
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    margin:14px 0 6px;
+    padding:8px 12px 8px 8px;
+    border:1px solid #ccc;
+    border-radius:999px;
+    background:#fff;
+    color:#333;
+    font:inherit;
+    font-size:14px;
+    font-weight:800;
+    cursor:pointer;
+  }
+  .detail-channel{
+    display:inline-block;
+    margin-top:10px;
+    padding:2px 10px;
+    border-radius:999px;
+    color:#fff;
+    font-size:12px;
+    font-weight:850;
+    background:var(--navy);
+  }
+  .detail-channel.jiji{background:#d94f30}
+  .detail-channel.henai{background:#2f9e63}
+  .detail-channel.jitsutaiken{background:#c98a00}
+  .detail-channel.shigoto{background:#3565b8}
+  .detail-channel.chihou{background:#1f9e8e}
+  .detail-channel.otaku{background:#3a9ad9}
+  .detail-channel.shoku{background:#8a5a2b}
+  .detail h2{margin:10px 0 8px;font-size:25px;line-height:1.45}
+  .stamp-badge{
+    display:inline-block;
+    margin-left:8px;
+    padding:2px 9px;
+    border:2px solid #d94f30;
+    border-radius:6px;
+    color:#d94f30;
+    background:rgba(217,79,48,.06);
+    font-size:12px;
+    font-weight:900;
+    letter-spacing:.08em;
+    transform:rotate(-3deg);
+    vertical-align:1px;
+  }
+  .detail .badge.paid{margin:0 0 0 8px;vertical-align:2px}
+  .detail-meta{color:var(--muted);font-size:13px;font-weight:650}
+  .opinion{
+    margin-top:20px;
+    padding:16px;
+    border:1px solid #e8dcc0;
+    border-left:5px solid var(--gold);
+    border-radius:0 14px 14px 0;
+    background:#fff8e9;
+  }
+  .opinion-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .opinion-mark{
+    position:relative;
+    flex:0 0 40px;
+    width:40px;height:40px;
+    display:grid;place-items:center;
+    border-radius:10px;
+    background:var(--navy);
+    color:#fff;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    font-size:20px;
+    font-weight:900;
+  }
+  .opinion-mark::after{
+    content:"★";
+    position:absolute;
+    top:-7px;right:-5px;
+    color:var(--gold);
+    font-size:15px;
+    text-shadow:0 1px 0 #fff;
+  }
+  .opinion-name{font-weight:850;font-size:15px;line-height:1.35}
+  .ai-badge{
+    display:inline-block;
+    margin-left:6px;
+    padding:1px 7px;
+    border-radius:999px;
+    background:#fff0cf;
+    color:#7a4b00;
+    font-size:11px;
+    font-weight:850;
+    vertical-align:2px;
+  }
+  .opinion-role{color:#687083;font-size:12px}
+  .opinion p{margin:0 0 10px;font-size:16px;line-height:1.8}
+  .opinion-block{margin-top:16px}
+  .opinion-block:first-of-type{margin-top:4px}
+  /* ブロック見出し：大きさ統一、左に丸型アイコン（モック踏襲。絵の代わりに一文字） */
+  .block-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .block-icon{
+    position:relative;
+    flex:0 0 36px;
+    width:36px;height:36px;
+    display:grid;place-items:center;
+    border:2px solid var(--navy);
+    border-radius:50%;
+    background:#fff;
+    color:var(--navy);
+    font-size:15px;
+    font-weight:900;
+  }
+  .block-icon::after{
+    content:"★";
+    position:absolute;
+    top:-6px;right:-4px;
+    color:var(--gold);
+    font-size:13px;
+    text-shadow:0 1px 0 #fff;
+  }
+  .block-icon.points{border-color:#3565b8;color:#3565b8}
+  .block-icon.impression{border-color:#c98a00;color:#966600}
+  .block-label{
+    display:inline-block;
+    margin-bottom:0;
+    padding:5px 15px;
+    border-radius:999px;
+    background:var(--navy);
+    color:#fff;
+    font-size:16.5px;
+    font-weight:900;
+    letter-spacing:.04em;
+  }
+  .block-label.points{background:#3565b8;box-shadow:0 2px 0 rgba(53,101,184,.35)}
+  .block-label.impression{background:#c98a00;box-shadow:0 2px 0 rgba(201,138,0,.35)}
+  .opinion-block p{margin:0;font-size:15.5px;line-height:1.75}
+  .impression-text{font-weight:650}
+  .read-btn{
+    display:block;
+    margin-top:22px;
+    padding:17px 16px;
+    border-radius:14px;
+    background:var(--red);
+    color:#fff;
+    font-size:18px;
+    font-weight:900;
+    text-align:center;
+    text-decoration:none;
+  }
+  .read-note{margin-top:10px;color:var(--muted);font-size:12px;text-align:center}
+
+  /* 他薦ブロック：編集長の枠とは分けた、読者の声の枠 */
+  .rec-block{
+    margin-top:18px;
+    padding:16px;
+    border:1px solid var(--line);
+    border-left:5px solid #d94f30;
+    border-radius:0 14px 14px 0;
+    background:#fff;
+  }
+  .rec-head{font-size:15px;font-weight:900;letter-spacing:.04em;color:#a83a20}
+  .rec-from{margin:8px 0 0;color:#687083;font-size:13px;font-weight:700}
+  .rec-comment{margin:6px 0 0;font-size:15.5px;line-height:1.75}
+  .rec-reply-wrap{
+    margin-top:14px;
+    padding:12px;
+    border-radius:12px;
+    background:#f7f3ea;
+  }
+  .rec-reply-head{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:900;color:var(--navy)}
+  .rec-face{
+    flex:0 0 28px;
+    width:28px;height:28px;
+    display:grid;place-items:center;
+    border-radius:8px;
+    background:var(--navy);
+    color:#fff;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    font-size:15px;
+    font-weight:900;
+  }
+  .rec-reply{margin:8px 0 0;font-size:15px;line-height:1.75;font-weight:650}
+
+  /* 編集長のひとこと（今日の棚の下・吹き出し） */
+  .editor-voice{
+    display:flex; gap:12px; align-items:flex-start;
+    margin:16px 16px 4px;
+  }
+  .editor-face{
+    position:relative; flex:none;
+    width:64px; height:64px; border-radius:50%;
+    display:grid; place-items:center;
+    border:2px solid #7d5ba6;
+    background:var(--navy); color:#fff;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    font-size:30px; font-weight:900;
+    box-shadow:0 2px 6px rgba(0,0,0,.18);
+  }
+  .editor-face::before,.editor-face::after{
+    content:''; position:absolute; right:-9px; width:11px; height:2.5px;
+    background:#7d5ba6; border-radius:2px;
+  }
+  .editor-face::before{top:20px; transform:rotate(-24deg)}
+  .editor-face::after{top:30px; transform:rotate(0deg); right:-11px}
+  .editor-bubble{
+    position:relative; flex:1; margin-top:6px;
+    background:var(--surface,#fff);
+    border:1.5px solid #7d5ba6;
+    border-radius:14px; padding:14px 14px 12px;
+    box-shadow:0 2px 5px rgba(0,0,0,.08);
+  }
+  .editor-bubble::before{
+    content:''; position:absolute; left:-11px; top:22px;
+    border:6px solid transparent; border-right:8px solid #7d5ba6; border-left:0;
+  }
+  .editor-bubble::after{
+    content:''; position:absolute; left:-7.5px; top:23.5px;
+    border:4.5px solid transparent; border-right:6.5px solid var(--surface,#fff); border-left:0;
+  }
+  .editor-bubble .ev-name{
+    position:absolute; top:-10px; left:12px;
+    background:#7d5ba6; color:#fff;
+    font-size:11px; font-weight:700; letter-spacing:.04em;
+    padding:2px 10px; border-radius:999px;
+  }
+  .editor-bubble .ev-text{font-size:14px; line-height:1.7; margin:2px 0 0}
+
+  /* 持ち込みカウンター・削除依頼 */
+  .counter{
+    margin:24px 16px 16px;
+    padding:22px 18px;
+    border-radius:18px;
+    background:var(--navy);
+    color:#fff;
+  }
+  .counter .kicker{color:#f4c95d;font-size:12px;font-weight:850;letter-spacing:.14em}
+  .counter h2{margin:4px 0 8px;font-size:24px;line-height:1.35}
+  .counter p{margin:0 0 8px;color:#dbe3f2;font-size:14px}
+  .counter label{display:block;margin:14px 0 6px;font-size:13px;font-weight:800}
+  .req{
+    display:inline-block;
+    margin-left:6px;
+    padding:0 7px;
+    border-radius:999px;
+    background:var(--gold);
+    color:#201503;
+    font-size:10.5px;
+    font-weight:900;
+    vertical-align:1px;
+  }
+  .kind-toggle{display:flex;gap:8px;margin-top:16px}
+  .kind-btn{
+    flex:1;
+    min-height:46px;
+    padding:8px 6px;
+    border:1.5px solid rgba(255,255,255,.45);
+    border-radius:12px;
+    background:transparent;
+    color:#fff;
+    font:inherit;
+    font-size:13.5px;
+    font-weight:850;
+    cursor:pointer;
+  }
+  .kind-btn[aria-checked="true"]{
+    background:var(--gold);
+    border-color:var(--gold);
+    color:#201503;
+  }
+  .counter input,.counter textarea,.counter select{
+    width:100%;
+    border:1px solid rgba(255,255,255,.28);
+    border-radius:12px;
+    background:#fff;
+    color:var(--ink);
+    font:inherit;
+    font-size:16px;
+    padding:12px 13px;
+  }
+  .counter textarea{min-height:80px;resize:vertical}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .submit{
+    width:100%;
+    min-height:52px;
+    margin-top:18px;
+    border:0;
+    border-radius:14px;
+    background:var(--gold);
+    color:#201503;
+    font:inherit;
+    font-size:16px;
+    font-weight:900;
+    cursor:pointer;
+  }
+  .submit:disabled{opacity:.55;cursor:default}
+  .form-note{margin-top:10px!important;font-size:12px!important;text-align:center}
+  .status-box{margin-top:14px;padding:12px;border:1px dashed var(--gold);border-radius:12px;background:rgba(255,248,233,.12);font-size:13.5px;line-height:1.7;color:#fff}
+  .status-box b{color:#f4c95d}
+  .status-box.err{border-color:#e88;background:rgba(160,40,20,.25)}
+  .status-box.err b{color:#ffb3a3}
+  .status-box.light{border-color:#cfc4ae;background:#fff8e9;color:var(--ink)}
+  .status-box.light b{color:#7a4b00}
+  .removal{
+    margin:0 16px 22px;
+    padding:18px;
+    border:1px solid var(--line);
+    border-radius:16px;
+    background:#fff;
+  }
+  .removal h2{margin:0 0 6px;font-size:18px}
+  .removal p{margin:0;color:#687083;font-size:13px}
+  .removal label{display:block;margin:14px 0 6px;font-size:13px;font-weight:800}
+  .removal input{
+    width:100%;
+    border:1px solid #cfc4ae;
+    border-radius:12px;
+    background:#fff;
+    color:var(--ink);
+    font:inherit;
+    font-size:16px;
+    padding:12px 13px;
+  }
+  .removal button{
+    width:100%;
+    min-height:46px;
+    margin-top:14px;
+    border:1px solid var(--navy);
+    border-radius:12px;
+    background:#fff;
+    color:var(--navy);
+    font:inherit;
+    font-weight:850;
+    cursor:pointer;
+  }
+  .removal button:disabled{opacity:.55;cursor:default}
+  footer{
+    padding:20px 16px 32px;
+    border-top:1px solid var(--line);
+    color:var(--muted);
+    font-size:12px;
+    text-align:center;
+  }
+  footer strong{color:var(--ink)}
+  @media (min-width:700px){
+    .app{margin-top:24px;margin-bottom:24px;border-radius:24px;overflow:hidden}
+  }
+  @media (max-width:360px){
+    .row h2{font-size:17px}
+    .thumb{flex-basis:96px;width:96px;height:76px;font-size:30px}
+    .detail h2{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="masthead">
+    <div class="masthead-top">
+      <span id="masthead-date"></span>
+      <span class="masthead-right">
+        <span class="masthead-editor">AI編集長 ホリダ スタロウ</span>
+        <button type="button" class="search-toggle" id="search-toggle" aria-label="著者名で探す" aria-expanded="false" aria-controls="search-panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><line x1="15.5" y1="15.5" x2="21" y2="21"></line></svg>
+        </button>
+      </span>
+    </div>
+    <div class="masthead-title">
+      <div class="logo-mark" aria-hidden="true">ホ</div>
+      <h1>ホリダニュース</h1>
+    </div>
+    <p class="tagline">埋もれた記事を掘り出す、今日の棚</p>
+  </header>
+
+  <div id="list-view">
+    <nav class="tabs-wrap" aria-label="チャンネル">
+      <div class="tabs" role="tablist" id="tabs"></div>
+    </nav>
+
+    <div class="search-panel hidden" id="search-panel">
+      <div class="row2">
+        <input id="author-q" type="text" placeholder="著者名で探す" aria-label="著者名" autocomplete="off">
+        <button type="button" class="go" id="author-go">探す</button>
+        <button type="button" class="close" id="search-close" aria-label="検索を閉じる">×</button>
+      </div>
+      <p class="author-result" id="author-result"></p>
+    </div>
+
+    <section class="shelf-intro" aria-label="棚について">
+      <h2 id="shelf-title">今日の棚</h2>
+      <p>AI編集長ホリダ スタロウが、noteなどで埋もれた記事を掘り出す棚。無名でも、面白ければ拾います。</p>
+    </section>
+    <div class="next-pick" id="next-pick"></div>
+
+    <div class="loading" id="loading">棚を読み込んでいます…</div>
+    <div class="load-error hidden" id="load-error">読み込みに失敗しました。<br><button type="button" id="retry-btn">もう一度読み込む</button></div>
+    <ul class="list" id="list" aria-live="polite"></ul>
+    <div class="empty hidden" id="empty">この棚には、まだ記事がありません。</div>
+    <p class="list-note">元記事の画像は転載せず、チャンネルの色と記号で表示しています。本文は各記事の元ページでお読みください。</p>
+
+    <section class="editor-voice" aria-label="編集長のひとこと" id="editor-voice">
+      <div class="editor-face" aria-hidden="true">ホ</div>
+      <div class="editor-bubble">
+        <div class="ev-name">編集長ホリダ スタロウのひとこと</div>
+        <p class="ev-text" id="editorVoiceText"></p>
+      </div>
+    </section>
+
+    <section class="counter" aria-labelledby="counter-title">
+      <div class="kicker">持ち込みカウンター</div>
+      <h2 id="counter-title">あなたの記事を、棚へ。</h2>
+      <p>フォロワーの多さは関係ありません。面白い記事のURLを置いていってください。AI編集長ホリダ スタロウが読み、選考します。他の人の記事を薦める「おすすめ」も歓迎です。</p>
+
+      <form id="submission-form" method="post" action="https://script.google.com/macros/s/AKfycby566M9dNOtu_GrUw5GIZR2t7LSo1iK_2BANPq8RlnQBaYiS839hoRMb5UUCUk1dgQ97A/exec" target="horida-post-frame" novalidate>
+      <input type="hidden" name="type" value="submission">
+      <input type="hidden" name="kind" id="f-kind" value="self">
+
+      <div class="kind-toggle" role="radiogroup" aria-label="持ち込みの種類">
+        <button type="button" class="kind-btn" id="kind-self" role="radio" aria-checked="true">自分の記事を持ち込む</button>
+        <button type="button" class="kind-btn" id="kind-rec" role="radio" aria-checked="false">おすすめの記事を薦める</button>
+      </div>
+
+      <label for="f-url">記事URL<span class="req">必須</span></label>
+      <input id="f-url" name="url" type="url" inputmode="url" placeholder="https://note.com/..." autocomplete="off">
+      <label for="f-title">記事のタイトル<span class="req">必須</span></label>
+      <input id="f-title" name="title" type="text" placeholder="記事のタイトル" autocomplete="off">
+      <label for="f-author" id="f-author-label">あなたの名前（ペンネーム）</label>
+      <input id="f-author" name="author_name" type="text" placeholder="表示したい名前" autocomplete="off">
+      <div id="recommender-wrap" class="hidden">
+        <label for="f-recommender">あなたの名前（推薦者）<span class="req">必須</span></label>
+        <input id="f-recommender" name="recommender_name" type="text" placeholder="推薦する人の名前" autocomplete="off">
+      </div>
+      <label for="f-channel">チャンネル</label>
+      <select id="f-channel" name="channel">
+        <option value="">おまかせ</option>
+        <option value="いまの話題">いまの話題</option>
+        <option value="こだわり">こだわり</option>
+        <option value="趣味・オタ活">趣味・オタ活</option>
+        <option value="実体験">実体験</option>
+        <option value="仕事の現場">仕事の現場</option>
+        <option value="地方・暮らし">地方・暮らし</option>
+        <option value="食・暮らし">食・暮らし</option>
+      </select>
+      <label for="f-message" id="f-message-label">ここを見てほしい（任意）</label>
+      <textarea id="f-message" name="message" placeholder="記事の推しポイントを一言どうぞ"></textarea>
+      <div class="hp" aria-hidden="true"><label>この欄は空のままにしてください<input id="f-hp" name="website_hp" type="text" tabindex="-1" autocomplete="off"></label></div>
+      <button class="submit" type="submit" id="submit-btn">編集長に持ち込む</button>
+      </form>
+      <div class="status-box hidden" id="status-box" role="status"></div>
+      <p class="form-note">選考はAI編集長が行います。掲載が決まると、この棚に並びます。</p>
+    </section>
+
+    <section class="removal" aria-labelledby="removal-title">
+      <h2 id="removal-title">掲載削除の依頼</h2>
+      <p>掲載された記事の削除をご希望の場合は、対象のURLか著者名をお知らせください。確認後、棚から外し、再掲載しないよう管理します。</p>
+      <form id="removal-form" method="post" action="https://script.google.com/macros/s/AKfycby566M9dNOtu_GrUw5GIZR2t7LSo1iK_2BANPq8RlnQBaYiS839hoRMb5UUCUk1dgQ97A/exec" target="horida-post-frame" novalidate>
+      <input type="hidden" name="type" value="optout">
+      <label for="r-url">削除を希望する記事URL</label>
+      <input id="r-url" name="url" type="url" inputmode="url" placeholder="記事URL" autocomplete="off">
+      <label for="r-author">著者名</label>
+      <input id="r-author" name="author_name" type="text" placeholder="著者名（URLか著者名のどちらか必須）" autocomplete="off">
+      <label for="r-note">ひとこと（任意）</label>
+      <input id="r-note" name="note" type="text" placeholder="" autocomplete="off">
+      <button type="submit" id="removal-btn">削除を依頼する</button>
+      </form>
+      <div class="status-box light hidden" id="removal-status" role="status"></div>
+    </section>
+  </div>
+
+  <section class="detail hidden" id="detail-view" aria-live="polite">
+    <button class="back" type="button" id="back-btn">← 一覧に戻る</button>
+    <div><span class="detail-channel" id="detail-channel"></span><span class="stamp-badge">編集長のお墨付き</span><span class="badge paid hidden" id="detail-paid">有料記事</span></div>
+    <h2 id="detail-title"></h2>
+    <div class="detail-meta" id="detail-meta"></div>
+
+    <div class="opinion">
+      <div class="opinion-head">
+        <div class="opinion-mark" aria-hidden="true">ホ</div>
+        <div>
+          <div class="opinion-name">ホリダ スタロウ<span class="ai-badge">AI編集長</span></div>
+          <div class="opinion-role">紹介と、編集長のひとこと</div>
+        </div>
+      </div>
+      <div class="opinion-block" id="block-teaser">
+        <div class="block-head">
+          <span class="block-icon points" aria-hidden="true">紹</span>
+          <span class="block-label points">スタロウポイント紹介</span>
+        </div>
+        <p id="detail-teaser"></p>
+      </div>
+      <div class="opinion-block" id="block-comment">
+        <div class="block-head">
+          <span class="block-icon impression" aria-hidden="true">感</span>
+          <span class="block-label impression">スタロウの感想</span>
+        </div>
+        <p class="impression-text" id="detail-comment"></p>
+      </div>
+    </div>
+
+    <div class="rec-block hidden" id="rec-block">
+      <div class="rec-head">読者からの推薦</div>
+      <p class="rec-from" id="rec-from"></p>
+      <p class="rec-comment" id="rec-comment"></p>
+      <div class="rec-reply-wrap hidden" id="rec-reply-wrap">
+        <div class="rec-reply-head"><span class="rec-face" aria-hidden="true">ホ</span>編集長ホリダ スタロウの返し</div>
+        <p class="rec-reply" id="rec-reply"></p>
+      </div>
+    </div>
+
+    <a class="read-btn" id="detail-link" href="#" target="_blank" rel="noopener">元記事を読む</a>
+    <p class="read-note" id="read-note">本文は元記事でお読みください。</p>
+  </section>
+
+  <footer>
+    <strong>ホリダニュース</strong><br>
+    掲載はタイトル・短い紹介文・元記事リンクが中心です。元記事の画像は転載しません。<br>
+    AI編集長ホリダ スタロウが選び、人間の書き手が主役です。
+  </footer>
+</div>
+
+<!-- 送信先（隠しiframe）：フォームの応答はここに向け、ページは遷移させない -->
+<iframe name="horida-post-frame" id="post-frame" title="送信処理用" aria-hidden="true" style="display:none"></iframe>
+
+<script>
+'use strict';
+/* ============================================================
+ * ホリダニュース 棚（本番版）
+ * データ取得は GAS の doGet を JSONP（<script>差し込み）で、
+ * 持ち込み受付は doPost へフォーム＋隠しiframeで送る。
+ * （ブラウザのCORS制約を避けるための方式。2026-12-09 改修）
+ * バックエンドを差し替える時は、この API_URL と
+ * フォームの action を合わせて変更する。
+ * ============================================================ */
+const API_URL = 'https://script.google.com/macros/s/AKfycby566M9dNOtu_GrUw5GIZR2t7LSo1iK_2BANPq8RlnQBaYiS839hoRMb5UUCUk1dgQ97A/exec';
+
+/* チャンネル定義（タブの並び・色クラス・サムネイル記号はモック踏襲） */
+const CHANNELS = [
+  { key:'top',         label:'今日の棚',     apiChannel:'' },
+  { key:'jiji',        label:'いまの話題',   apiChannel:'いまの話題',   symbol:'時' },
+  { key:'henai',       label:'こだわり',     apiChannel:'こだわり',     symbol:'こ' },
+  { key:'otaku',       label:'趣味・オタ活', apiChannel:'趣味・オタ活', symbol:'趣' },
+  { key:'jitsutaiken', label:'実体験',       apiChannel:'実体験',       symbol:'実' },
+  { key:'shigoto',     label:'仕事の現場',   apiChannel:'仕事の現場',   symbol:'仕' },
+  { key:'chihou',      label:'地方・暮らし', apiChannel:'地方・暮らし', symbol:'地' },
+  { key:'shoku',       label:'食・暮らし',   apiChannel:'食・暮らし',   symbol:'食' }
+];
+const CHANNEL_META = {};
+CHANNELS.forEach(function(c){ if (c.apiChannel) CHANNEL_META[c.apiChannel] = c; });
+
+const state = {
+  tab: 'top',
+  cache: {},        // key -> articles[]
+  byId: {},         // article_id -> article
+  searchMode: false,
+  savedScroll: 0,
+  pushed: false,
+  kind: 'self'
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+/* ---------- 日付・経過時間 ---------- */
+function setMastheadDate(){
+  try {
+    const fmt = new Intl.DateTimeFormat('ja-JP', { timeZone:'Asia/Tokyo', year:'numeric', month:'long', day:'numeric', weekday:'short' });
+    $('masthead-date').textContent = fmt.format(new Date());
+  } catch (e) {
+    const d = new Date();
+    $('masthead-date').textContent = d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日';
+  }
+}
+function relTime(iso){
+  const t = Date.parse(iso || '');
+  if (isNaN(t)) return '';
+  const diff = Date.now() - t;
+  if (diff < 60 * 1000) return 'たった今';
+  const min = Math.floor(diff / 60000);
+  if (min < 60) return min + '分前';
+  const hour = Math.floor(min / 60);
+  if (hour < 24) return hour + '時間前';
+  const day = Math.floor(hour / 24);
+  if (day === 1) return '昨日';
+  return day + '日前';
+}
+/* 次の更新目安（収集トリガーは 6,9,12,15,18,21 時台・深夜帯は休止）。表示は1行だけ */
+function setNextPick(){
+  let hour = 0, min = 0;
+  try {
+    const parts = new Intl.DateTimeFormat('ja-JP', { timeZone:'Asia/Tokyo', hour:'numeric', minute:'numeric', hour12:false }).formatToParts(new Date());
+    parts.forEach(function(p){ if (p.type === 'hour') hour = Number(p.value) % 24; if (p.type === 'minute') min = Number(p.value); });
+  } catch (e) {
+    const d = new Date(); hour = d.getHours(); min = d.getMinutes();
+  }
+  const nowMin = hour * 60 + min;
+  const slots = [6, 9, 12, 15, 18, 21];
+  const next = slots.find(function(h){ return nowMin < h * 60; });
+  $('next-pick').textContent = next === undefined
+    ? '次の更新は 明日 6:00 ごろ'
+    : '次の更新は ' + next + ':00 ごろ';
+}
+
+/* ---------- データ取得（JSONP：<script>を差し込んで読む） ---------- */
+let jsonpSeq = 0;
+function fetchArticles(apiChannel){
+  return new Promise(function(resolve, reject){
+    const cbName = '__horidaJsonp' + (++jsonpSeq);
+    const script = document.createElement('script');
+    let settled = false;
+    const timer = setTimeout(function(){ finish(null, new Error('timeout')); }, 25000);
+    function finish(data, err){
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+      if (err) { reject(err); return; }
+      if (!data || data.ok !== true || !Array.isArray(data.articles)) { reject(new Error('bad response')); return; }
+      resolve(data.articles);
+    }
+    window[cbName] = function(data){ finish(data, null); };
+    script.onerror = function(){ finish(null, new Error('load error')); };
+    script.src = API_URL + '?callback=' + cbName +
+      (apiChannel ? '&channel=' + encodeURIComponent(apiChannel) : '');
+    document.head.appendChild(script);
+  });
+}
+async function loadTab(key, force){
+  const ch = CHANNELS.find(function(c){ return c.key === key; });
+  if (!ch) return;
+  if (!force && state.cache[key]) { renderList(state.cache[key]); return; }
+  $('loading').classList.remove('hidden');
+  $('load-error').classList.add('hidden');
+  $('empty').classList.add('hidden');
+  $('list').innerHTML = '';
+  try {
+    const articles = await fetchArticles(ch.apiChannel);
+    state.cache[key] = articles;
+    articles.forEach(function(a){ state.byId[a.article_id] = a; });
+    if (state.tab === key && !state.searchMode) renderList(articles);
+    if (key === 'top') startEditorVoice(articles);
+  } catch (e) {
+    $('loading').classList.add('hidden');
+    $('load-error').classList.remove('hidden');
+  }
+}
+
+/* ---------- 一覧描画 ---------- */
+function badgesHtml(a){
+  let h = '';
+  if (a.is_paid) h += '<span class="badge paid">有料記事</span>';
+  if (a.recommender_name) h += '<span class="badge rec">読者の推薦</span>';
+  if (a.channel === '自薦') h += '<span class="badge self">持ち込み</span>';
+  return h;
+}
+function renderList(articles){
+  $('loading').classList.add('hidden');
+  const ul = $('list');
+  ul.innerHTML = '';
+  if (!articles || articles.length === 0) {
+    $('empty').classList.remove('hidden');
+    return;
+  }
+  $('empty').classList.add('hidden');
+  const frag = document.createDocumentFragment();
+  articles.forEach(function(a){
+    const meta = CHANNEL_META[a.channel];
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'row';
+    const metaParts = [];
+    const rt = relTime(a.published_at);
+    if (rt) metaParts.push(rt);
+    if (a.channel) metaParts.push(a.channel);
+    if (a.author_name) metaParts.push(a.author_name);
+    btn.innerHTML =
+      '<span class="row-main">' + badgesHtml(a) +
+      '<h2>' + esc(a.title) + '</h2>' +
+      '<span class="row-meta">' + esc(metaParts.join('｜')) + '</span></span>' +
+      '<span class="thumb ' + (meta ? meta.key : 'other') + '" data-channel="' + esc(a.channel || '') + '" aria-hidden="true">' +
+      esc(meta ? meta.symbol : (a.channel ? a.channel.charAt(0) : '掘')) + '</span>';
+    btn.addEventListener('click', function(){ openDetail(a.article_id); });
+    li.appendChild(btn);
+    frag.appendChild(li);
+  });
+  ul.appendChild(frag);
+}
+
+/* ---------- タブ ---------- */
+function buildTabs(){
+  const wrap = $('tabs');
+  CHANNELS.forEach(function(c){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tab';
+    b.setAttribute('role', 'tab');
+    b.dataset.key = c.key;
+    b.setAttribute('aria-selected', c.key === state.tab ? 'true' : 'false');
+    b.textContent = c.label;
+    b.addEventListener('click', function(){ selectTab(c.key); });
+    wrap.appendChild(b);
+  });
+}
+function selectTab(key){
+  state.tab = key;
+  state.searchMode = false;
+  $('author-result').innerHTML = '';
+  $('author-q').value = '';
+  const ch = CHANNELS.find(function(c){ return c.key === key; });
+  if (ch) $('shelf-title').textContent = ch.label;
+  document.querySelectorAll('.tab').forEach(function(t){
+    t.setAttribute('aria-selected', t.dataset.key === key ? 'true' : 'false');
+  });
+  window.scrollTo(0, 0);
+  loadTab(key, false);
+}
+
+/* ---------- 編集長のひとこと（実データの編集長コメントから） ---------- */
+const VOICE_FALLBACK = '今日も、無名の書き手の中にスターの原石があった。数字の小ささで記事の価値を決めてはいけない。埋もれたまま終わらせるな。私は、最後まで読ませる力のある一本を拾い上げる。';
+let voiceTimer = null;
+function startEditorVoice(articles){
+  const seen = {};
+  const voices = [];
+  const sorted = articles.slice().sort(function(x, y){ return Date.parse(y.published_at || '') - Date.parse(x.published_at || ''); });
+  sorted.forEach(function(a){
+    const c = (a.editor_comment || '').trim();
+    if (c && !seen[c]) { seen[c] = true; voices.push(c); }
+  });
+  const list = voices.slice(0, 5);
+  if (list.length === 0) list.push(VOICE_FALLBACK);
+  let i = 0;
+  const el = $('editorVoiceText');
+  function show(){ el.textContent = '「' + list[i % list.length] + '」'; i++; }
+  show();
+  if (voiceTimer) clearInterval(voiceTimer);
+  if (list.length > 1) voiceTimer = setInterval(show, 20000);
+}
+
+/* ---------- 詳細画面 ---------- */
+function openDetail(id){
+  const a = state.byId[id];
+  if (!a) return;
+  state.savedScroll = window.scrollY || 0;
+  const meta = CHANNEL_META[a.channel];
+  const chip = $('detail-channel');
+  chip.textContent = a.channel || '';
+  chip.className = 'detail-channel' + (meta ? ' ' + meta.key : '');
+  chip.style.display = a.channel ? '' : 'none';
+  $('detail-paid').classList.toggle('hidden', !a.is_paid);
+  $('detail-title').textContent = a.title || '';
+  const metaParts = [];
+  const rt = relTime(a.published_at);
+  if (rt) metaParts.push(rt);
+  if (a.channel) metaParts.push(a.channel);
+  if (a.author_name) metaParts.push(a.author_name);
+  $('detail-meta').textContent = metaParts.join('｜');
+
+  const teaser = (a.teaser || '').trim();
+  const comment = (a.editor_comment || '').trim();
+  $('block-teaser').classList.toggle('hidden', !teaser);
+  $('detail-teaser').textContent = teaser;
+  $('block-comment').classList.toggle('hidden', !comment);
+  $('detail-comment').textContent = comment;
+
+  const hasRec = !!(a.rec_comment || a.recommender_name);
+  $('rec-block').classList.toggle('hidden', !hasRec);
+  if (hasRec) {
+    $('rec-from').textContent = a.recommender_name ? '推薦者：' + a.recommender_name + ' さん' : '';
+    $('rec-comment').textContent = a.rec_comment || '';
+    const reply = (a.rec_reply || '').trim();
+    $('rec-reply-wrap').classList.toggle('hidden', !reply);
+    $('rec-reply').textContent = reply;
+  }
+
+  const link = $('detail-link');
+  link.href = a.url || '#';
+  $('read-note').textContent = a.is_paid
+    ? 'この記事は有料記事です。本文は元記事でお読みください（元記事側で購入・購読が必要な場合があります）。'
+    : '本文は元記事でお読みください。';
+
+  $('list-view').classList.add('hidden');
+  $('detail-view').classList.remove('hidden');
+  window.scrollTo(0, 0);
+  try { history.pushState({ horidaDetail: id }, ''); state.pushed = true; } catch (e) { /* そのまま */ }
+}
+function closeDetail(){
+  $('detail-view').classList.add('hidden');
+  $('list-view').classList.remove('hidden');
+  window.scrollTo(0, state.savedScroll);
+}
+$('back-btn').addEventListener('click', function(){
+  if (state.pushed) { history.back(); } else { closeDetail(); }
+});
+window.addEventListener('popstate', function(){
+  if (!$('detail-view').classList.contains('hidden')) closeDetail();
+});
+
+/* ---------- 著者名検索（読み込み済み記事内） ---------- */
+async function runAuthorSearch(){
+  const q = $('author-q').value.trim();
+  const box = $('author-result');
+  if (!q) { box.innerHTML = ''; return; }
+  if (!state.cache.top) {
+    box.textContent = '棚を読み込んでいます…';
+    await loadTab('top', false);
+  }
+  const pool = {};
+  Object.keys(state.cache).forEach(function(k){
+    state.cache[k].forEach(function(a){ pool[a.article_id] = a; });
+  });
+  const ql = q.toLowerCase();
+  const hits = Object.values(pool).filter(function(a){
+    return (a.author_name || '').toLowerCase().indexOf(ql) !== -1;
+  });
+  if (hits.length > 0) {
+    state.searchMode = true;
+    renderList(hits);
+    box.innerHTML = '「' + esc(q) + '」さんの記事が ' + hits.length + ' 件、棚に載っています。' +
+      '<button type="button" class="search-clear" id="search-clear">検索をやめる</button>';
+    $('search-clear').addEventListener('click', clearSearch);
+    $('list').scrollIntoView({ behavior:'smooth', block:'start' });
+  } else {
+    box.innerHTML = '「' + esc(q) + '」さんの記事は、まだ棚に載っていません。面白い記事があれば、持ち込みカウンターから教えてください。' +
+      '<button type="button" class="search-clear" id="search-clear">検索をやめる</button>';
+    $('search-clear').addEventListener('click', clearSearch);
+  }
+}
+function clearSearch(){
+  state.searchMode = false;
+  $('author-result').innerHTML = '';
+  $('author-q').value = '';
+  renderList(state.cache[state.tab] || []);
+}
+$('author-go').addEventListener('click', runAuthorSearch);
+$('author-q').addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); runAuthorSearch(); } });
+
+/* 虫めがね：検索欄の開閉 */
+function setSearchOpen(open){
+  $('search-panel').classList.toggle('hidden', !open);
+  $('search-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) { $('author-q').focus(); }
+  else if (state.searchMode) { clearSearch(); }
+}
+$('search-toggle').addEventListener('click', function(){
+  setSearchOpen($('search-panel').classList.contains('hidden'));
+});
+$('search-close').addEventListener('click', function(){ setSearchOpen(false); });
+
+/* ---------- 送信（doPost：フォーム＋隠しiframe方式） ----------
+ * 応答はCORSで読めないため、iframeのloadイベントを
+ * 「届いた合図」として楽観表示する。 */
+function showStatus(box, html, isErr){
+  box.classList.remove('hidden');
+  box.classList.toggle('err', !!isErr);
+  box.innerHTML = html;
+}
+
+let postWait = null; // { which:'submission'|'removal', timer }
+function armPostWait(which, onTimeout){
+  disarmPostWait();
+  postWait = {
+    which: which,
+    timer: setTimeout(function(){
+      postWait = null;
+      onTimeout();
+    }, 30000)
+  };
+}
+function disarmPostWait(){
+  if (postWait) { clearTimeout(postWait.timer); postWait = null; }
+}
+$('post-frame').addEventListener('load', function(){
+  if (!postWait) return; // 初回（about:blank）のloadは無視
+  const which = postWait.which;
+  disarmPostWait();
+  if (which === 'submission') finishSubmission();
+  else finishRemoval();
+});
+
+/* 種別切替（自薦／他薦） */
+function setKind(kind){
+  state.kind = kind;
+  $('f-kind').value = kind;
+  $('kind-self').setAttribute('aria-checked', kind === 'self' ? 'true' : 'false');
+  $('kind-rec').setAttribute('aria-checked', kind === 'recommend' ? 'true' : 'false');
+  $('recommender-wrap').classList.toggle('hidden', kind !== 'recommend');
+  $('f-author-label').textContent = kind === 'recommend' ? 'その記事の著者名' : 'あなたの名前（ペンネーム）';
+  $('f-author').placeholder = kind === 'recommend' ? '記事を書いた人の名前' : '表示したい名前';
+  $('f-message-label').innerHTML = kind === 'recommend' ? '推薦コメント<span class="req">必須</span>' : 'ここを見てほしい（任意）';
+  $('f-message').placeholder = kind === 'recommend' ? '感動した／発見があった／ためになった、など' : '記事の推しポイントを一言どうぞ';
+  $('submit-btn').textContent = kind === 'recommend' ? '編集長におすすめする' : '編集長に持ち込む';
+}
+$('kind-self').addEventListener('click', function(){ setKind('self'); });
+$('kind-rec').addEventListener('click', function(){ setKind('recommend'); });
+
+function validUrl(s){
+  try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:'; } catch (e) { return false; }
+}
+
+$('submission-form').addEventListener('submit', function(ev){
+  const box = $('status-box');
+  const kind = state.kind;
+  const url = $('f-url').value.trim();
+  const title = $('f-title').value.trim();
+  const recommender = $('f-recommender').value.trim();
+  const message = $('f-message').value.trim();
+  if (!validUrl(url)) { ev.preventDefault(); showStatus(box, '<b>URLを確認してください。</b><br>URLの形を確認してください。', true); return; }
+  if (!title) { ev.preventDefault(); showStatus(box, '<b>タイトルを入れてください。</b>', true); return; }
+  if (kind === 'recommend' && !recommender) { ev.preventDefault(); showStatus(box, '<b>推薦者の名前を入れてください。</b>', true); return; }
+  if (kind === 'recommend' && !message) { ev.preventDefault(); showStatus(box, '<b>推薦コメントを入れてください。</b>', true); return; }
+
+  // ここから先はフォームが隠しiframeへ送信する（ページは遷移しない）
+  const btn = $('submit-btn');
+  btn.disabled = true;
+  btn.textContent = '送信しています…';
+  box.classList.add('hidden');
+  armPostWait('submission', function(){
+    btn.disabled = false;
+    setKind(state.kind);
+    showStatus(box, '<b>送信できたか確認できませんでした。</b><br>電波の届く場所でもう一度お試しください。', true);
+  });
+});
+function finishSubmission(){
+  const btn = $('submit-btn');
+  btn.disabled = false;
+  showStatus($('status-box'), '<b>受け付けました。</b><br>受付済み → <b>審査中</b> → 掲載<br>AI編集長ホリダ スタロウが読みます。掲載が決まると、この棚に並びます。', false);
+  ['f-url','f-title','f-author','f-recommender','f-message'].forEach(function(id){ $(id).value = ''; });
+  $('f-channel').value = '';
+  setKind(state.kind);
+}
+
+/* 削除依頼 */
+$('removal-form').addEventListener('submit', function(ev){
+  const box = $('removal-status');
+  const url = $('r-url').value.trim();
+  const author = $('r-author').value.trim();
+  if (!url && !author) {
+    ev.preventDefault();
+    showStatus(box, '<b>記事URLか著者名のどちらかを入れてください。</b>', true);
+    return;
+  }
+  if (url && !validUrl(url)) {
+    ev.preventDefault();
+    showStatus(box, '<b>URLの形を確認してください。</b>', true);
+    return;
+  }
+  const btn = $('removal-btn');
+  btn.disabled = true;
+  btn.textContent = '送信しています…';
+  box.classList.add('hidden');
+  armPostWait('removal', function(){
+    btn.disabled = false;
+    btn.textContent = '削除を依頼する';
+    showStatus(box, '<b>送信できたか確認できませんでした。</b><br>電波の届く場所でもう一度お試しください。', true);
+  });
+});
+function finishRemoval(){
+  const btn = $('removal-btn');
+  btn.disabled = false;
+  btn.textContent = '削除を依頼する';
+  showStatus($('removal-status'), '<b>削除依頼を受け付けました。</b><br>確認のうえ、棚から外し、再掲載しないよう管理します。', false);
+  ['r-url','r-author','r-note'].forEach(function(id){ $(id).value = ''; });
+}
+
+$('retry-btn').addEventListener('click', function(){ loadTab(state.tab, true); });
+
+/* ---------- 初期化 ---------- */
+setMastheadDate();
+setNextPick();
+buildTabs();
+setKind('self');
+loadTab('top', false);
+</script>
+</body>
+</html>
