@@ -295,6 +295,9 @@
   .thumb.otaku{background:linear-gradient(140deg,#3a9ad9,#256a99)}
   .thumb.shoku{background:linear-gradient(140deg,#8a5a2b,#5f3d1c)}
   .thumb.other{background:linear-gradient(140deg,#7d5ba6,#54397a)}
+  /* フリー素材の写真がある記事は、タイル全面に写真を出す（文字タイルの量産感を避ける） */
+  .thumb.has-photo{background-size:cover;background-position:center}
+  .thumb.has-photo::before{display:none}
   .list-note{
     padding:12px 16px;
     color:var(--muted);
@@ -994,6 +997,15 @@ function badgesHtml(a){
   if (a.channel === '自薦') h += '<span class="badge self">持ち込み</span>';
   return h;
 }
+/* サムネイル：フリー素材の写真（thumb_url）があれば写真タイル、無ければ従来の文字タイル */
+function thumbHtml(a, meta, hanko){
+  const hasPhoto = a.thumb_url && /^https:\/\/[^\s'"()]+$/.test(a.thumb_url);
+  const cls = 'thumb ' + (meta ? meta.key : 'other') + (hasPhoto ? ' has-photo' : '');
+  const style = hasPhoto ? ' style="background-image:url(\'' + esc(a.thumb_url) + '\')"' : '';
+  const sym = hasPhoto ? '' : esc(meta ? meta.symbol : (a.channel ? a.channel.charAt(0) : '掘'));
+  return '<span class="' + cls + '" data-channel="' + esc(a.channel || '') + '"' + style + ' aria-hidden="true">' +
+    sym + hanko;
+}
 function renderList(articles){
   $('loading').classList.add('hidden');
   const ul = $('list');
@@ -1026,9 +1038,7 @@ function renderList(articles){
       '<span class="row-meta">' + esc(metaParts.join('｜')) + '</span>' +
       (showFace ? '<img class="face" src="' + face + '" alt="" loading="lazy">' : '') +
       '</span>' +
-      '<span class="thumb ' + (meta ? meta.key : 'other') + '" data-channel="' + esc(a.channel || '') + '" aria-hidden="true">' +
-      esc(meta ? meta.symbol : (a.channel ? a.channel.charAt(0) : '掘')) +
-      hanko + '</span>';
+      thumbHtml(a, meta, hanko) + '</span>';
     btn.addEventListener('click', function(){ openDetail(a.article_id); });
     li.appendChild(btn);
     frag.appendChild(li);
