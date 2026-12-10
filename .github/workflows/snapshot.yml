@@ -1,0 +1,33 @@
+name: shelf-data
+on:
+  schedule:
+    - cron: '40 0,3,6,9,12,21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch shelf data from GAS
+        run: |
+          BASE="https://script.google.com/macros/s/AKfycby566M9dNOtu_GrUw5GIZR2t7LSo1iK_2BANPq8RlnQBaYiS839hoRMb5UUCUk1dgQ97A/exec"
+          PAIRS="top: jiji:%E3%81%84%E3%81%BE%E3%81%AE%E8%A9%B1%E9%A1%8C henai:%E3%81%93%E3%81%A0%E3%82%8F%E3%82%8A otaku:%E8%B6%A3%E5%91%B3%E3%83%BB%E3%82%AA%E3%82%BF%E6%B4%BB jitsutaiken:%E5%AE%9F%E4%BD%93%E9%A8%93 shigoto:%E4%BB%95%E4%BA%8B%E3%81%AE%E7%8F%BE%E5%A0%B4 chihou:%E5%9C%B0%E6%96%B9%E3%83%BB%E6%9A%AE%E3%82%89%E3%81%97 shoku:%E9%A3%9F%E3%83%BB%E6%9A%AE%E3%82%89%E3%81%97"
+          for pair in $PAIRS; do
+            key="${pair%%:*}"
+            enc="${pair#*:}"
+            if [ -z "$enc" ]; then url="$BASE"; else url="$BASE?channel=$enc"; fi
+            if curl -fsSL --max-time 120 --retry 2 "$url" -o "tmp-$key.json" && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d.get('ok') is True and isinstance(d.get('articles'), list)" "tmp-$key.json"; then
+              mv "tmp-$key.json" "data-$key.json"
+            else
+              echo "skip $key (fetch failed or bad json)"
+              rm -f "tmp-$key.json"
+            fi
+          done
+      - name: Commit if changed
+        run: |
+          git config user.name "horida-bot"
+          git config user.email "horida-bot@users.noreply.github.com"
+          git add data-*.json
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "Update shelf data" && git push; fi
