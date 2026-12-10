@@ -1,7 +1,7 @@
 name: shelf-data
 on:
   schedule:
-    - cron: '40 0,3,6,9,12,21 * * *'
+    - cron: '52 0,3,6,9,12,21 * * *'
   workflow_dispatch:
 permissions:
   contents: write
