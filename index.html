@@ -260,18 +260,15 @@
     text-align:center;
     letter-spacing:.08em;
   }
-  /* 案3：顔はタイトルの右下に、2記事に1回だけ出す */
+  /* 案3：切り抜き顔をタイトルの右下に、2記事に1回だけ出す。少し文字にかかる大きさ */
   .row-main{position:relative}
-  .row.has-face .row-main{padding-right:56px}
+  .row.has-face .row-main{padding-right:30px}
   .row-main .face{
     position:absolute;
-    right:0;bottom:0;
-    width:50px;height:50px;
-    border-radius:50%;
-    object-fit:cover;
-    background:#fff;
-    border:2px solid #f0e6d8;
-    box-shadow:0 1px 5px rgba(0,0,0,.22);
+    right:-2px;bottom:-4px;
+    width:86px;height:auto;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.30));
+    pointer-events:none;
   }
   .thumb .hanko{
     position:absolute;
@@ -663,8 +660,8 @@
   @media (max-width:360px){
     .row h2{font-size:17px}
     .thumb{flex-basis:96px;width:96px;height:76px;font-size:30px}
-    .row-main .face{width:44px;height:44px}
-    .row.has-face .row-main{padding-right:50px}
+    .row-main .face{width:74px}
+    .row.has-face .row-main{padding-right:26px}
     .detail h2{font-size:22px}
   }
 </style>
@@ -966,13 +963,12 @@ async function loadTab(key, force){
 }
 
 /* ---------- 一覧描画 ---------- */
-/* 顔は順番に回して、1画面で同じ顔が重ならないようにする（5種を循環） */
+/* 顔は順番に回して、1画面で同じ顔が重ならないようにする（切り抜き4種を循環。真面目な顔は使わない） */
 const FACES = [
-  'face-futsu.webp',
-  'face-nekketsu.webp',
-  'face-kandou.webp',
-  'mascot.webp',
-  'face-odoroki.webp'
+  'face-nekketsu-cut.webp',
+  'face-kandou-cut.webp',
+  'mascot-cut.webp',
+  'face-odoroki-cut.webp'
 ];
 /* ハンコは「今日の棚」の上位だけに少しだけ出す */
 const HANKO_WORDS = ['あっぱれ', '掘り出し物', '注目'];
