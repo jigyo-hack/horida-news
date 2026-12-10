@@ -260,15 +260,18 @@
     text-align:center;
     letter-spacing:.08em;
   }
-  .thumb .face{
+  /* 案3：顔はタイトルの右下に、2記事に1回だけ出す */
+  .row-main{position:relative}
+  .row.has-face .row-main{padding-right:56px}
+  .row-main .face{
     position:absolute;
-    right:3px;bottom:19px;
-    width:46px;height:46px;
+    right:0;bottom:0;
+    width:50px;height:50px;
     border-radius:50%;
     object-fit:cover;
     background:#fff;
-    border:2px solid #fff;
-    box-shadow:0 1px 5px rgba(0,0,0,.35);
+    border:2px solid #f0e6d8;
+    box-shadow:0 1px 5px rgba(0,0,0,.22);
   }
   .thumb .hanko{
     position:absolute;
@@ -660,7 +663,8 @@
   @media (max-width:360px){
     .row h2{font-size:17px}
     .thumb{flex-basis:96px;width:96px;height:76px;font-size:30px}
-    .thumb .face{width:38px;height:38px;bottom:17px}
+    .row-main .face{width:44px;height:44px}
+    .row.has-face .row-main{padding-right:50px}
     .detail h2{font-size:22px}
   }
 </style>
@@ -989,6 +993,7 @@ function renderList(articles){
   }
   $('empty').classList.add('hidden');
   const frag = document.createDocumentFragment();
+  let faceCount = 0;
   articles.forEach(function(a, idx){
     const meta = CHANNEL_META[a.channel];
     const li = document.createElement('li');
@@ -999,17 +1004,20 @@ function renderList(articles){
     const rt = relTime(a.published_at);
     if (rt) metaParts.push(rt);
     if (a.author_name) metaParts.push(a.author_name);
-    const face = FACES[idx % FACES.length];
+    const showFace = (idx % 2 === 0);
+    const face = showFace ? FACES[(faceCount++) % FACES.length] : '';
+    if (showFace) btn.className = 'row has-face';
     const hanko = (state.tab === 'top' && !state.searchMode && idx < HANKO_WORDS.length)
       ? '<span class="hanko">' + HANKO_WORDS[idx] + '</span>' : '';
     btn.innerHTML =
       '<span class="row-main">' + badgesHtml(a) +
       '<h2>' + esc(a.title) + '</h2>' +
-      '<span class="row-meta">' + esc(metaParts.join('｜')) + '</span></span>' +
+      '<span class="row-meta">' + esc(metaParts.join('｜')) + '</span>' +
+      (showFace ? '<img class="face" src="' + face + '" alt="" loading="lazy">' : '') +
+      '</span>' +
       '<span class="thumb ' + (meta ? meta.key : 'other') + '" data-channel="' + esc(a.channel || '') + '" aria-hidden="true">' +
       esc(meta ? meta.symbol : (a.channel ? a.channel.charAt(0) : '掘')) +
-      hanko +
-      '<img class="face" src="' + face + '" alt="" loading="lazy"></span>';
+      hanko + '</span>';
     btn.addEventListener('click', function(){ openDetail(a.article_id); });
     li.appendChild(btn);
     frag.appendChild(li);
