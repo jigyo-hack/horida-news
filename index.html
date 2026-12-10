@@ -260,13 +260,13 @@
     text-align:center;
     letter-spacing:.08em;
   }
-  /* 案3：切り抜き顔をタイトルの右下に、2記事に1回だけ出す。少し文字にかかる大きさ */
+  /* 案3：切り抜き顔をタイトルの右下に、2記事に1回だけ出す。大きさはサムネイルの約1/4 */
   .row-main{position:relative}
-  .row.has-face .row-main{padding-right:30px}
+  .row.has-face .row-main{padding-right:38px}
   .row-main .face{
     position:absolute;
-    right:-2px;bottom:-4px;
-    width:86px;height:auto;
+    right:0;bottom:0;
+    width:32px;height:auto;
     filter:drop-shadow(0 2px 3px rgba(0,0,0,.30));
     pointer-events:none;
   }
@@ -660,8 +660,8 @@
   @media (max-width:360px){
     .row h2{font-size:17px}
     .thumb{flex-basis:96px;width:96px;height:76px;font-size:30px}
-    .row-main .face{width:74px}
-    .row.has-face .row-main{padding-right:26px}
+    .row-main .face{width:28px}
+    .row.has-face .row-main{padding-right:34px}
     .detail h2{font-size:22px}
   }
 </style>
