@@ -917,9 +917,24 @@ function setNextPick(){
     : '次の更新は ' + next + ':00 ごろ';
 }
 
-/* ---------- データ取得（JSONP：<script>を差し込んで読む） ---------- */
+/* ---------- データ取得 ----------
+ * まず同じサイト内にあるデータファイル（data-<key>.json）を読む。
+ * これはGitHub側の定期実行がGASから取り寄せて更新するコピーで、
+ * Googleへ直接読みに行かないので、複数アカウント環境でも失敗しない。
+ * ファイルが無い・壊れている時だけ、従来のJSONPでGASへ取りに行く。 */
 let jsonpSeq = 0;
-function fetchArticles(apiChannel){
+async function fetchArticles(apiChannel){
+  const key = apiChannel ? (CHANNEL_META[apiChannel] ? CHANNEL_META[apiChannel].key : 'top') : 'top';
+  try {
+    const res = await fetch('data-' + key + '.json', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.ok === true && Array.isArray(data.articles)) return data.articles;
+    }
+  } catch (e) { /* ファイルが無ければJSONPへ */ }
+  return fetchArticlesJsonp(apiChannel);
+}
+function fetchArticlesJsonp(apiChannel){
   return new Promise(function(resolve, reject){
     const cbName = '__horidaJsonp' + (++jsonpSeq);
     const script = document.createElement('script');
