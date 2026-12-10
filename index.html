@@ -260,6 +260,33 @@
     text-align:center;
     letter-spacing:.08em;
   }
+  .thumb .face{
+    position:absolute;
+    right:3px;bottom:19px;
+    width:46px;height:46px;
+    border-radius:50%;
+    object-fit:cover;
+    background:#fff;
+    border:2px solid #fff;
+    box-shadow:0 1px 5px rgba(0,0,0,.35);
+  }
+  .thumb .hanko{
+    position:absolute;
+    top:4px;left:4px;
+    writing-mode:vertical-rl;
+    font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+    font-size:11px;
+    font-weight:900;
+    letter-spacing:.18em;
+    color:#b03a2e;
+    background:rgba(255,252,248,.92);
+    border:2px solid #b03a2e;
+    border-radius:4px;
+    padding:4px 1px;
+    transform:rotate(-5deg);
+    text-shadow:none;
+    box-shadow:0 1px 4px rgba(0,0,0,.25);
+  }
   .thumb.jiji{background:linear-gradient(140deg,#d94f30,#a83a20)}
   .thumb.henai{background:linear-gradient(140deg,#2f9e63,#1e7043)}
   .thumb.jitsutaiken{background:linear-gradient(140deg,#c98a00,#966600)}
@@ -633,6 +660,7 @@
   @media (max-width:360px){
     .row h2{font-size:17px}
     .thumb{flex-basis:96px;width:96px;height:76px;font-size:30px}
+    .thumb .face{width:38px;height:38px;bottom:17px}
     .detail h2{font-size:22px}
   }
 </style>
@@ -934,6 +962,16 @@ async function loadTab(key, force){
 }
 
 /* ---------- 一覧描画 ---------- */
+/* 顔は順番に回して、1画面で同じ顔が重ならないようにする（5種を循環） */
+const FACES = [
+  'face-futsu.webp',
+  'face-nekketsu.webp',
+  'face-kandou.webp',
+  'mascot.webp',
+  'face-odoroki.webp'
+];
+/* ハンコは「今日の棚」の上位だけに少しだけ出す */
+const HANKO_WORDS = ['あっぱれ', '掘り出し物', '注目'];
 function badgesHtml(a){
   let h = '';
   if (a.is_paid) h += '<span class="badge paid">有料記事</span>';
@@ -951,7 +989,7 @@ function renderList(articles){
   }
   $('empty').classList.add('hidden');
   const frag = document.createDocumentFragment();
-  articles.forEach(function(a){
+  articles.forEach(function(a, idx){
     const meta = CHANNEL_META[a.channel];
     const li = document.createElement('li');
     const btn = document.createElement('button');
@@ -960,14 +998,18 @@ function renderList(articles){
     const metaParts = [];
     const rt = relTime(a.published_at);
     if (rt) metaParts.push(rt);
-    if (a.channel) metaParts.push(a.channel);
     if (a.author_name) metaParts.push(a.author_name);
+    const face = FACES[idx % FACES.length];
+    const hanko = (state.tab === 'top' && !state.searchMode && idx < HANKO_WORDS.length)
+      ? '<span class="hanko">' + HANKO_WORDS[idx] + '</span>' : '';
     btn.innerHTML =
       '<span class="row-main">' + badgesHtml(a) +
       '<h2>' + esc(a.title) + '</h2>' +
       '<span class="row-meta">' + esc(metaParts.join('｜')) + '</span></span>' +
       '<span class="thumb ' + (meta ? meta.key : 'other') + '" data-channel="' + esc(a.channel || '') + '" aria-hidden="true">' +
-      esc(meta ? meta.symbol : (a.channel ? a.channel.charAt(0) : '掘')) + '</span>';
+      esc(meta ? meta.symbol : (a.channel ? a.channel.charAt(0) : '掘')) +
+      hanko +
+      '<img class="face" src="' + face + '" alt="" loading="lazy"></span>';
     btn.addEventListener('click', function(){ openDetail(a.article_id); });
     li.appendChild(btn);
     frag.appendChild(li);
