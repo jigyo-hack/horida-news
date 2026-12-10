@@ -222,6 +222,7 @@
   .badge.paid{background:#14213d;color:#f4c95d}
   .badge.rec{background:#fde8e3;color:#a83a20}
   .badge.self{background:#fff0cf;color:#7a4b00}
+  .badge.overseas{background:#e3ecfb;color:#1d4e89}
   /* サムネイル代替：元記事画像は転載せず、チャンネル色＋一文字記号で出す */
   .thumb{
     flex:0 0 118px;
@@ -361,6 +362,7 @@
     vertical-align:1px;
   }
   .detail .badge.paid{margin:0 0 0 8px;vertical-align:2px}
+  .detail .badge.overseas{margin:0 0 0 8px;vertical-align:2px}
   .detail-meta{color:var(--muted);font-size:13px;font-weight:650}
   .opinion{
     margin-top:20px;
@@ -815,7 +817,7 @@
 
   <section class="detail hidden" id="detail-view" aria-live="polite">
     <button class="back" type="button" id="back-btn">← 一覧に戻る</button>
-    <div><span class="detail-channel" id="detail-channel"></span><span class="stamp-badge">編集長のお墨付き</span><span class="badge paid hidden" id="detail-paid">有料記事</span></div>
+    <div><span class="detail-channel" id="detail-channel"></span><span class="stamp-badge">編集長のお墨付き</span><span class="badge overseas hidden" id="detail-overseas">海外トピック</span><span class="badge paid hidden" id="detail-paid">有料記事</span></div>
     <h2 id="detail-title"></h2>
     <div class="detail-meta" id="detail-meta"></div>
 
@@ -1026,8 +1028,13 @@ const FACES = [
 ];
 /* ハンコは「今日の棚」の上位だけに少しだけ出す */
 const HANKO_WORDS = ['あっぱれ', '掘り出し物', '注目'];
+/* タイトルに日本語が無ければ海外記事としてマークする（国までは特定できないため「海外」表示） */
+function isOverseas(a){
+  return !/[ぁ-んァ-ヶ一-龯]/.test(a.title || '');
+}
 function badgesHtml(a){
   let h = '';
+  if (isOverseas(a)) h += '<span class="badge overseas">海外トピック</span>';
   if (a.is_paid) h += '<span class="badge paid">有料記事</span>';
   if (a.recommender_name) h += '<span class="badge rec">読者の推薦</span>';
   if (a.channel === '自薦') h += '<span class="badge self">持ち込み</span>';
@@ -1179,6 +1186,7 @@ function openDetail(id){
   chip.className = 'detail-channel' + (meta ? ' ' + meta.key : '');
   chip.style.display = a.channel ? '' : 'none';
   $('detail-paid').classList.toggle('hidden', !a.is_paid);
+  $('detail-overseas').classList.toggle('hidden', !isOverseas(a));
   $('detail-title').textContent = a.title || '';
   const metaParts = [];
   const rt = relTime(a.published_at);
