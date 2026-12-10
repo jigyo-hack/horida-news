@@ -451,6 +451,26 @@
   .block-label.impression{background:#c98a00;box-shadow:0 2px 0 rgba(201,138,0,.35)}
   .opinion-block p{margin:0;font-size:15.5px;line-height:1.75}
   .impression-text{font-weight:650}
+  /* 詳細：編集長カードの右下に切り抜き顔を置いて「ホリダさんがいる」画面にする */
+  .opinion{position:relative}
+  .opinion-block p{padding-right:96px}
+  .detail-face{
+    position:absolute;
+    right:12px;bottom:10px;
+    width:88px;height:auto;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.30));
+    pointer-events:none;
+  }
+  /* 詳細：元記事ボタンの下のおすすめ（同じ棚の記事） */
+  .detail-recos{margin-top:30px}
+  .reco-head{
+    margin:0;
+    padding-bottom:6px;
+    border-bottom:2px solid var(--ink);
+    font-size:18px;
+    font-weight:850;
+  }
+  .reco-list .row{padding-left:0;padding-right:0}
   .read-btn{
     display:block;
     margin-top:22px;
@@ -660,12 +680,22 @@
   @media (min-width:700px){
     .app{margin-top:24px;margin-bottom:24px;border-radius:24px;overflow:hidden}
   }
+  /* PC：横に広げて一覧は2列、詳細と下部セクションは読みやすい幅で中央に */
+  @media (min-width:900px){
+    .app{width:min(100%,1120px)}
+    .list{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+    .reco-list{grid-template-columns:1fr}
+    .detail{max-width:760px;margin-left:auto;margin-right:auto}
+    .editor-voice,.counter{max-width:760px;margin-left:auto;margin-right:auto}
+  }
   @media (max-width:360px){
     .row h2{font-size:17px}
     .thumb{flex-basis:96px;width:96px;height:76px;font-size:30px}
     .row-main .face{width:48px}
     .row.has-face .row-main{padding-right:52px}
     .detail h2{font-size:22px}
+    .detail-face{width:72px}
+    .opinion-block p{padding-right:80px}
   }
 </style>
 </head>
@@ -712,7 +742,7 @@
     <div class="load-error hidden" id="load-error">読み込みに失敗しました。<br><button type="button" id="retry-btn">もう一度読み込む</button></div>
     <ul class="list" id="list" aria-live="polite"></ul>
     <div class="empty hidden" id="empty">この棚には、まだ記事がありません。</div>
-    <p class="list-note">元記事の画像は転載せず、チャンネルの色と記号で表示しています。本文は各記事の元ページでお読みください。</p>
+    <p class="list-note">サムネイルはフリー素材の写真です。元記事の画像は転載していません。本文は各記事の元ページでお読みください。</p>
 
     <section class="editor-voice" aria-label="編集長のひとこと" id="editor-voice">
       <div class="editor-face" aria-hidden="true">ホ</div>
@@ -811,6 +841,7 @@
         </div>
         <p class="impression-text" id="detail-comment"></p>
       </div>
+      <img class="detail-face" id="detail-face" alt="" aria-hidden="true">
     </div>
 
     <div class="rec-block hidden" id="rec-block">
@@ -825,6 +856,11 @@
 
     <a class="read-btn" id="detail-link" href="#" target="_blank" rel="noopener">元記事を読む</a>
     <p class="read-note" id="read-note">本文は元記事でお読みください。</p>
+
+    <div class="detail-recos hidden" id="detail-recos">
+      <h3 class="reco-head">おすすめ</h3>
+      <ul class="list reco-list" id="reco-list"></ul>
+    </div>
   </section>
 
   <footer>
@@ -1097,6 +1133,42 @@ function startEditorVoice(articles){
 }
 
 /* ---------- 詳細画面 ---------- */
+/* おすすめ：読み込み済みの記事から、同じチャンネルを先に最大5件出す */
+function renderRecos(current){
+  const pool = {};
+  Object.keys(state.cache).forEach(function(k){
+    state.cache[k].forEach(function(x){ pool[x.article_id] = x; });
+  });
+  const all = Object.values(pool).filter(function(x){ return x.article_id !== current.article_id; });
+  const same = all.filter(function(x){ return x.channel && x.channel === current.channel; });
+  const rest = all.filter(function(x){ return !(x.channel && x.channel === current.channel); });
+  const picks = same.concat(rest).slice(0, 5);
+  const wrap = $('detail-recos');
+  const ul = $('reco-list');
+  ul.innerHTML = '';
+  wrap.classList.toggle('hidden', picks.length === 0);
+  const frag = document.createDocumentFragment();
+  picks.forEach(function(x){
+    const meta = CHANNEL_META[x.channel];
+    const parts = [];
+    const rt = relTime(x.published_at);
+    if (rt) parts.push(rt);
+    if (x.author_name) parts.push(x.author_name);
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'row';
+    btn.innerHTML =
+      '<span class="row-main">' + badgesHtml(x) +
+      '<h2>' + esc(x.title) + '</h2>' +
+      '<span class="row-meta">' + esc(parts.join('｜')) + '</span></span>' +
+      thumbHtml(x, meta, '') + '</span>';
+    btn.addEventListener('click', function(){ openDetail(x.article_id); });
+    li.appendChild(btn);
+    frag.appendChild(li);
+  });
+  ul.appendChild(frag);
+}
 function openDetail(id){
   const a = state.byId[id];
   if (!a) return;
@@ -1137,6 +1209,14 @@ function openDetail(id){
   $('read-note').textContent = a.is_paid
     ? 'この記事は有料記事です。本文は元記事でお読みください（元記事側で購入・購読が必要な場合があります）。'
     : '本文は元記事でお読みください。';
+
+  /* 編集長の顔：記事ごとに決まった表情を出す（開くたびに変わらない） */
+  let hash = 0;
+  const idStr = String(a.article_id || '');
+  for (let i = 0; i < idStr.length; i++) hash = (hash * 31 + idStr.charCodeAt(i)) >>> 0;
+  $('detail-face').src = FACES[hash % FACES.length];
+
+  renderRecos(a);
 
   $('list-view').classList.add('hidden');
   $('detail-view').classList.remove('hidden');
