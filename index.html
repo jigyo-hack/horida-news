@@ -204,6 +204,13 @@
     line-height:1.45;
     letter-spacing:.01em;
   }
+  .title-orig{
+    display:block;
+    margin-top:4px;
+    color:var(--muted);
+    font-size:12.5px;
+    line-height:1.45;
+  }
   .row-meta{
     margin-top:10px;
     color:var(--muted);
@@ -1032,6 +1039,14 @@ const HANKO_WORDS = ['あっぱれ', '掘り出し物', '注目'];
 function isOverseas(a){
   return !/[ぁ-んァ-ヶ一-龯]/.test(a.title || '');
 }
+/* 海外記事は日本語訳タイトルを大きく、原題を小さく添える（title_jaは審査時に付く） */
+function titleHtml(a){
+  const ja = (a.title_ja || '').trim();
+  if (ja && ja !== a.title) {
+    return '<h2>' + esc(ja) + '</h2><span class="title-orig">' + esc(a.title) + '</span>';
+  }
+  return '<h2>' + esc(a.title) + '</h2>';
+}
 function badgesHtml(a){
   let h = '';
   if (isOverseas(a)) h += '<span class="badge overseas">海外トピック</span>';
@@ -1077,7 +1092,7 @@ function renderList(articles){
       ? '<span class="hanko">' + HANKO_WORDS[idx] + '</span>' : '';
     btn.innerHTML =
       '<span class="row-main">' + badgesHtml(a) +
-      '<h2>' + esc(a.title) + '</h2>' +
+      titleHtml(a) +
       '<span class="row-meta">' + esc(metaParts.join('｜')) + '</span>' +
       (showFace ? '<img class="face" src="' + face + '" alt="" loading="lazy">' : '') +
       '</span>' +
@@ -1167,7 +1182,7 @@ function renderRecos(current){
     btn.className = 'row';
     btn.innerHTML =
       '<span class="row-main">' + badgesHtml(x) +
-      '<h2>' + esc(x.title) + '</h2>' +
+      titleHtml(x) +
       '<span class="row-meta">' + esc(parts.join('｜')) + '</span></span>' +
       thumbHtml(x, meta, '') + '</span>';
     btn.addEventListener('click', function(){ openDetail(x.article_id); });
@@ -1187,7 +1202,7 @@ function openDetail(id){
   chip.style.display = a.channel ? '' : 'none';
   $('detail-paid').classList.toggle('hidden', !a.is_paid);
   $('detail-overseas').classList.toggle('hidden', !isOverseas(a));
-  $('detail-title').textContent = a.title || '';
+  $('detail-title').innerHTML = titleHtml(a).replace(/<\/?h2>/g, '');
   const metaParts = [];
   const rt = relTime(a.published_at);
   if (rt) metaParts.push(rt);
