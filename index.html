@@ -1060,9 +1060,22 @@ function thumbHtml(a, meta, hanko){
   const hasPhoto = a.thumb_url && /^https:\/\/[^\s'"()]+$/.test(a.thumb_url);
   const cls = 'thumb ' + (meta ? meta.key : 'other') + (hasPhoto ? ' has-photo' : '');
   const style = hasPhoto ? ' style="background-image:url(\'' + esc(a.thumb_url) + '\')"' : '';
-  const sym = hasPhoto ? '' : esc(meta ? meta.symbol : (a.channel ? a.channel.charAt(0) : '掘'));
-  return '<span class="' + cls + '" data-channel="' + esc(a.channel || '') + '"' + style + ' aria-hidden="true">' +
-    sym + hanko;
+  const sym = esc(meta ? meta.symbol : (a.channel ? a.channel.charAt(0) : '掘'));
+  /* 写真URLは期限切れになることがあるため、読み込み失敗時は文字タイルに戻す（fixBrokenThumbs） */
+  const data = hasPhoto ? ' data-thumb="' + esc(a.thumb_url) + '" data-sym="' + sym + '"' : '';
+  return '<span class="' + cls + '" data-channel="' + esc(a.channel || '') + '"' + style + data + ' aria-hidden="true">' +
+    (hasPhoto ? '' : sym) + hanko;
+}
+function fixBrokenThumbs(root){
+  root.querySelectorAll('.thumb.has-photo[data-thumb]').forEach(function(el){
+    const img = new Image();
+    img.onerror = function(){
+      el.classList.remove('has-photo');
+      el.style.backgroundImage = '';
+      el.insertAdjacentText('afterbegin', el.dataset.sym || '掘');
+    };
+    img.src = el.dataset.thumb;
+  });
 }
 function renderList(articles){
   $('loading').classList.add('hidden');
@@ -1102,6 +1115,7 @@ function renderList(articles){
     frag.appendChild(li);
   });
   ul.appendChild(frag);
+  fixBrokenThumbs(ul);
 }
 
 /* ---------- タブ ---------- */
@@ -1190,6 +1204,7 @@ function renderRecos(current){
     frag.appendChild(li);
   });
   ul.appendChild(frag);
+  fixBrokenThumbs(ul);
 }
 function openDetail(id){
   const a = state.byId[id];
