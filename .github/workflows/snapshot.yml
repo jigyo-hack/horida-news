@@ -25,9 +25,19 @@ jobs:
               rm -f "tmp-$key.json"
             fi
           done
+      - name: Generate ichioshi page
+        run: |
+          if [ -f gen-ichioshi.js ] && [ -f data-top.json ]; then
+            node gen-ichioshi.js data-top.json .
+          else
+            echo "skip ichioshi (no script or data)"
+          fi
       - name: Commit if changed
         run: |
           git config user.name "horida-bot"
           git config user.email "horida-bot@users.noreply.github.com"
           git add data-*.json
+          for f in ichioshi.html ichioshi-*.html; do
+            if [ -e "$f" ]; then git add "$f"; fi
+          done
           if git diff --cached --quiet; then echo "no change"; else git commit -m "Update shelf data" && git push; fi
