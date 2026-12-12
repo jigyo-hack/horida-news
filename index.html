@@ -110,6 +110,14 @@
     letter-spacing:.14em;
   }
   .tagline{margin:5px 0 0;color:#5a5142;font-size:12px;font-weight:650;letter-spacing:.08em}
+  /* 詳細表示中は題字を圧縮する（記事が主役。日付・編集長帯とタグラインを畳み、題字だけ小さく残す） */
+  header.masthead.compact{padding:6px 16px}
+  .masthead.compact .masthead-top{display:none}
+  .masthead.compact .tagline{display:none}
+  .masthead.compact .masthead-title{margin-top:0;gap:8px}
+  .masthead.compact .logo-mark{flex-basis:26px;width:26px;height:26px;border-radius:6px;font-size:15px}
+  .masthead.compact .logo-mark::after{top:-5px;right:-4px;font-size:10px}
+  .masthead.compact h1{font-size:19px;letter-spacing:.1em}
 
   /* 題字帯の下に置く、角丸ピル型チップ（隙間あり・横スクロール） */
   .tabs-wrap{
@@ -379,33 +387,35 @@
     border-radius:0 14px 14px 0;
     background:#fff8e9;
   }
+  /* 編集長紹介は1行に圧縮（毎回同じ文のため場所を取らない） */
   .opinion-head{
     display:flex;
     align-items:center;
-    gap:10px;
-    margin-bottom:10px;
+    gap:8px;
+    margin-bottom:8px;
   }
   .opinion-mark{
     position:relative;
-    flex:0 0 40px;
-    width:40px;height:40px;
+    flex:0 0 28px;
+    width:28px;height:28px;
     display:grid;place-items:center;
-    border-radius:10px;
+    border-radius:8px;
     background:var(--navy);
     color:#fff;
     font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
-    font-size:20px;
+    font-size:14px;
     font-weight:900;
   }
   .opinion-mark::after{
     content:"★";
     position:absolute;
-    top:-7px;right:-5px;
+    top:-5px;right:-4px;
     color:var(--gold);
-    font-size:15px;
+    font-size:10px;
     text-shadow:0 1px 0 #fff;
   }
-  .opinion-name{font-weight:850;font-size:15px;line-height:1.35}
+  .opinion-who{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-width:0}
+  .opinion-name{font-weight:850;font-size:14px;line-height:1.35}
   .ai-badge{
     display:inline-block;
     margin-left:6px;
@@ -443,6 +453,8 @@
     font-size:13px;
     text-shadow:0 1px 0 #fff;
   }
+  /* 色分けは12/6決定どおり: おすすめ=若竹、ポイント=青、感想=山吹 */
+  .block-icon.who{border-color:#2f9e63;color:#1e7043}
   .block-icon.points{border-color:#3565b8;color:#3565b8}
   .block-icon.impression{border-color:#c98a00;color:#966600}
   .block-label{
@@ -456,13 +468,33 @@
     font-weight:900;
     letter-spacing:.04em;
   }
+  .block-label.who{background:#2f9e63;box-shadow:0 2px 0 rgba(47,158,99,.35)}
   .block-label.points{background:#3565b8;box-shadow:0 2px 0 rgba(53,101,184,.35)}
   .block-label.impression{background:#c98a00;box-shadow:0 2px 0 rgba(201,138,0,.35)}
   .opinion-block p{margin:0;font-size:15.5px;line-height:1.75}
+  /* スタロウポイント紹介の箇条書き（pointsがある記事だけ。無ければ従来のteaser文） */
+  .points-list{margin:0;padding:0;list-style:none}
+  .points-list li{
+    position:relative;
+    margin:0 0 6px;
+    padding-left:18px;
+    font-size:15.5px;
+    line-height:1.75;
+  }
+  .points-list li:last-child{margin-bottom:0}
+  .points-list li::before{
+    content:"";
+    position:absolute;
+    left:2px;top:.62em;
+    width:7px;height:7px;
+    border-radius:50%;
+    background:#3565b8;
+  }
   .impression-text{font-weight:650}
   /* 詳細：編集長カードの右下に切り抜き顔を置いて「ホリダさんがいる」画面にする */
   .opinion{position:relative}
   .opinion-block p{padding-right:96px}
+  .opinion-block .points-list{padding-right:96px}
   .detail-face{
     position:absolute;
     right:12px;bottom:10px;
@@ -705,12 +737,13 @@
     .detail h2{font-size:22px}
     .detail-face{width:72px}
     .opinion-block p{padding-right:80px}
+    .opinion-block .points-list{padding-right:80px}
   }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="masthead">
+  <header class="masthead" id="masthead">
     <div class="masthead-top">
       <span id="masthead-date"></span>
       <span class="masthead-right">
@@ -831,16 +864,25 @@
     <div class="opinion">
       <div class="opinion-head">
         <div class="opinion-mark" aria-hidden="true">ホ</div>
-        <div>
+        <div class="opinion-who">
           <div class="opinion-name">ホリダ スタロウ<span class="ai-badge">AI編集長</span></div>
           <div class="opinion-role">紹介と、編集長のひとこと</div>
         </div>
+      </div>
+      <!-- 3ブロック構成（12/6決定）: ①こんな人におすすめ ②スタロウポイント紹介 ③スタロウの感想 -->
+      <div class="opinion-block hidden" id="block-who">
+        <div class="block-head">
+          <span class="block-icon who" aria-hidden="true">薦</span>
+          <span class="block-label who">こんな人におすすめ</span>
+        </div>
+        <p id="detail-who"></p>
       </div>
       <div class="opinion-block" id="block-teaser">
         <div class="block-head">
           <span class="block-icon points" aria-hidden="true">紹</span>
           <span class="block-label points">スタロウポイント紹介</span>
         </div>
+        <ul class="points-list hidden" id="detail-points"></ul>
         <p id="detail-teaser"></p>
       </div>
       <div class="opinion-block" id="block-comment">
@@ -1225,10 +1267,30 @@ function openDetail(id){
   if (a.author_name) metaParts.push(a.author_name);
   $('detail-meta').textContent = metaParts.join('｜');
 
+  /* 3ブロック: ①こんな人におすすめ（who_for） ②ポイント紹介（points箇条書き、無ければteaser文） ③感想。
+     who_for/pointsが無い既存記事ではその部分を隠し、従来表示にフォールバックする。 */
+  const whoFor = (a.who_for || '').trim();
+  $('block-who').classList.toggle('hidden', !whoFor);
+  $('detail-who').textContent = whoFor;
+
   const teaser = (a.teaser || '').trim();
-  const comment = (a.editor_comment || '').trim();
-  $('block-teaser').classList.toggle('hidden', !teaser);
+  const points = (Array.isArray(a.points) ? a.points : [])
+    .map(function(s){ return String(s || '').trim(); })
+    .filter(function(s){ return s !== ''; })
+    .slice(0, 3);
+  const pointsList = $('detail-points');
+  pointsList.innerHTML = '';
+  points.forEach(function(s){
+    const li = document.createElement('li');
+    li.textContent = s;
+    pointsList.appendChild(li);
+  });
+  pointsList.classList.toggle('hidden', points.length === 0);
+  $('detail-teaser').classList.toggle('hidden', points.length > 0);
   $('detail-teaser').textContent = teaser;
+  $('block-teaser').classList.toggle('hidden', points.length === 0 && !teaser);
+
+  const comment = (a.editor_comment || '').trim();
   $('block-comment').classList.toggle('hidden', !comment);
   $('detail-comment').textContent = comment;
 
@@ -1258,12 +1320,14 @@ function openDetail(id){
 
   $('list-view').classList.add('hidden');
   $('detail-view').classList.remove('hidden');
+  $('masthead').classList.add('compact');
   window.scrollTo(0, 0);
   try { history.pushState({ horidaDetail: id }, ''); state.pushed = true; } catch (e) { /* そのまま */ }
 }
 function closeDetail(){
   $('detail-view').classList.add('hidden');
   $('list-view').classList.remove('hidden');
+  $('masthead').classList.remove('compact');
   window.scrollTo(0, state.savedScroll);
 }
 $('back-btn').addEventListener('click', function(){
