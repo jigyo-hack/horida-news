@@ -104,6 +104,22 @@ ${otherTitles.map(function (t) { return '        <li>『' + esc(t) + '』</li>';
 <meta name="twitter:title" content="${esc(pageTitle)}">
 <meta name="twitter:description" content="${esc(description)}">
 <meta name="twitter:image" content="${esc(HERO_IMAGE)}">
+<meta property="article:published_time" content="${esc(String(ichioshi.date || ''))}T00:00:00+09:00">
+<meta property="article:modified_time" content="${esc(String(ichioshi.date || ''))}T00:00:00+09:00">
+<script type="application/ld+json">
+${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: pageTitle,
+    description: description,
+    image: [HERO_IMAGE],
+    datePublished: String(ichioshi.date || '') + 'T00:00:00+09:00',
+    dateModified: String(ichioshi.date || '') + 'T00:00:00+09:00',
+    author: { '@type': 'Person', name: 'ホリダ スタロウ' },
+    publisher: { '@type': 'Organization', name: 'ホリダニュース' },
+    mainEntityOfPage: canonical
+  }).replace(/</g, '\\u003c')}
+</script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=${GA_ID}"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
