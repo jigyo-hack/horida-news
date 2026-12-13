@@ -11,7 +11,7 @@
  * ichioshi 情報が無い・壊れている場合は何も生成せず正常終了する
  * （既存ページは消さない）。
  *
- * 画像は固定の1枚 ichioshi-hero.jpg（1600x533、リポジトリ直下）。
+ * 画像は固定の1枚 ichioshi-hero-face.jpg（1600x533、リポジトリ直下）。
  * 使い方: node gen-ichioshi.js [data-top.json] [出力先ディレクトリ]
  */
 'use strict';
@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SITE_BASE = 'https://jigyo-hack.github.io/horida-news/';
-const HERO_IMAGE = SITE_BASE + 'ichioshi-hero.jpg';
+const HERO_IMAGE = SITE_BASE + 'ichioshi-hero-face.jpg';
 const GA_ID = 'G-QNDND5L2HH';
 
 function esc(s) {
@@ -303,12 +303,12 @@ ${JSON.stringify({
     <h1>${esc(title)}</h1>
     <p class="meta">${metaParts.join('　')}</p>
     <figure class="hero">
-      <img src="ichioshi-hero.jpg" alt="本日の一押しに選ばれた書き手へ贈る、祝福の花束と金のリボン" width="1600" height="533">
+      <img src="ichioshi-hero-face.jpg" alt="本日の一押しに選ばれた書き手へ贈る、祝福の花束と金のリボン" width="1600" height="533">
       <figcaption>本日の一押しに選ばれた書き手への、祝福の花束。</figcaption>
     </figure>
     <section class="review">
       <div class="editor-face">
-        <img src="face-nekketsu-cut.webp" alt="AI編集長ホリダ スタロウ" width="72" height="72">
+        <img src="face-kandou-cut.webp" alt="AI編集長ホリダ スタロウ" width="72" height="72">
         <p class="who">ホリダ スタロウ<small>AI編集長・無名の書き手を掘り出す</small></p>
       </div>
       <h2>スタロウの熱血レビュー</h2>
