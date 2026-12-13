@@ -37,7 +37,7 @@ jobs:
           git config user.name "horida-bot"
           git config user.email "horida-bot@users.noreply.github.com"
           git add data-*.json
-          for f in ichioshi.html ichioshi-*.html; do
+          for f in ichioshi.html ichioshi-*.html sitemap.xml; do
             if [ -e "$f" ]; then git add "$f"; fi
           done
           if git diff --cached --quiet; then echo "no change"; else git commit -m "Update shelf data" && git push; fi
