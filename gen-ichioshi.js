@@ -338,6 +338,16 @@ function main(argv) {
   const archiveName = 'ichioshi-' + date + '.html';
   fs.writeFileSync(path.join(outDir, 'ichioshi.html'), buildPage(ichioshi, 'ichioshi.html'));
   fs.writeFileSync(path.join(outDir, archiveName), buildPage(ichioshi, archiveName));
+  // サイトマップを更新日付きで書き直し、Googleに「今日更新された」と伝える
+  const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    '  <url>\n    <loc>https://jigyo-hack.github.io/horida-news/</loc>\n' +
+    '    <lastmod>' + date + '</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>1.0</priority>\n  </url>\n' +
+    '  <url>\n    <loc>https://jigyo-hack.github.io/horida-news/ichioshi.html</loc>\n' +
+    '    <lastmod>' + date + '</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n' +
+    '  <url>\n    <loc>https://jigyo-hack.github.io/horida-news/' + archiveName + '</loc>\n' +
+    '    <lastmod>' + date + '</lastmod>\n    <changefreq>never</changefreq>\n    <priority>0.8</priority>\n  </url>\n</urlset>\n';
+  fs.writeFileSync(path.join(outDir, 'sitemap.xml'), sitemap);
   console.log('ichioshi: ichioshi.html と ' + archiveName + ' を生成しました。');
   return 0;
 }
