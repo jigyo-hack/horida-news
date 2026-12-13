@@ -156,6 +156,7 @@
   }
   /* カラフルさは維持しつつ、定番の虹色の並びと原色を避けた和色寄りの配色（モック踏襲） */
   .tab[data-key="top"]{background:#7d5ba6}        /* 藤色 */
+  .tab[data-key="ichioshi"]{background:#c1272d;opacity:1} /* 本日の一押し（赤・英一決定2026-12-13） */
   .tab[data-key="jiji"]{background:#d94f30}       /* 朱色 */
   .tab[data-key="henai"]{background:#2f9e63}      /* 若竹 */
   .tab[data-key="jitsutaiken"]{background:#c98a00}/* 山吹（濃いめ） */
@@ -939,6 +940,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycby566M9dNOtu_GrUw5GIZR2
 /* チャンネル定義（タブの並び・色クラス・サムネイル記号はモック踏襲） */
 const CHANNELS = [
   { key:'top',         label:'今日の棚',     apiChannel:'' },
+  { key:'ichioshi',    label:'本日の一押し', href:'ichioshi.html' }, // 静的ページへ遷移（2026-12-13）
   { key:'jiji',        label:'いまの話題',   apiChannel:'いまの話題',   symbol:'時' },
   { key:'henai',       label:'こだわり',     apiChannel:'こだわり',     symbol:'こ' },
   { key:'otaku',       label:'趣味・オタ活', apiChannel:'趣味・オタ活', symbol:'趣' },
@@ -1171,7 +1173,12 @@ function buildTabs(){
     b.dataset.key = c.key;
     b.setAttribute('aria-selected', c.key === state.tab ? 'true' : 'false');
     b.textContent = c.label;
-    b.addEventListener('click', function(){ selectTab(c.key); });
+    if (c.href) {
+      // 本日の一押しは静的ページ（ichioshi.html）へ遷移する
+      b.addEventListener('click', function(){ window.location.href = c.href; });
+    } else {
+      b.addEventListener('click', function(){ selectTab(c.key); });
+    }
     wrap.appendChild(b);
   });
 }
