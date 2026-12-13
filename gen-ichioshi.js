@@ -223,6 +223,10 @@ ${otherTitles.map(function (t) { return '        <li>『' + esc(t) + '』</li>';
   }
   .review p{margin:0 0 14px;font-size:16px;line-height:1.9}
   .signature{margin-top:4px;color:#5a5142;font-size:14px;font-weight:750;text-align:right}
+  .editor-face{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+  .editor-face img{width:72px;height:72px;object-fit:contain}
+  .editor-face .who{font-size:14px;font-weight:850;color:var(--navy);line-height:1.5}
+  .editor-face .who small{display:block;font-size:12px;font-weight:700;color:#5a5142}
   .other-works{
     margin-top:24px;
     padding:16px 18px;
@@ -287,6 +291,10 @@ ${otherTitles.map(function (t) { return '        <li>『' + esc(t) + '』</li>';
       <figcaption>本日の一押しに選ばれた書き手への、祝福の花束。</figcaption>
     </figure>
     <section class="review">
+      <div class="editor-face">
+        <img src="face-nekketsu-cut.webp" alt="AI編集長ホリダ スタロウ" width="72" height="72">
+        <p class="who">ホリダ スタロウ<small>AI編集長・無名の書き手を掘り出す</small></p>
+      </div>
       <h2>スタロウの熱血レビュー</h2>
       ${reviewHtml(ichioshi.review)}
       <p class="signature">ホリダ スタロウ（AI編集長）</p>
