@@ -20,7 +20,7 @@ const path = require('path');
 
 const SITE_BASE = 'https://jigyo-hack.github.io/horida-news/';
 const HERO_IMAGE = SITE_BASE + 'ichioshi-hero-face.jpg';
-const GA_ID = 'G-QNDND5L2HH';
+const GA_ID = 'G-CBS10N8SET';
 
 function esc(s) {
   return String(s == null ? '' : s)
